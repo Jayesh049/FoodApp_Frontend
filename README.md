@@ -1,111 +1,62 @@
-# FoodApp Frontend
+# FoodApp meal plan storefront
 
-[![CI](https://github.com/Jayesh049/FoodApp_Frontend/actions/workflows/ci.yml/badge.svg)](https://github.com/Jayesh049/FoodApp_Frontend/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+Browse vegetarian meal plans, inspect a dish and build a cart in React. The browser shows an estimate. The [Express API](https://github.com/Jayesh049/FoodApp_Backend) calculates the amount charged and records payment confirmation.
 
-Vegetarian meal plans you can open and order. [Live app](https://foodapp-frontend-z1zg.onrender.com) · [Built vs template](docs/BUILT_VS_TEMPLATE.md)
+[Demo](https://foodapp-frontend-z1zg.onrender.com/) · [Project origins](docs/BUILT_VS_TEMPLATE.md) · [Architecture](docs/ARCHITECTURE.md) · [CI workflow](.github/workflows/ci.yml)
 
-![FoodApp homepage: plated vegetarian kitchen](screenshots/live-home.png)
+![FoodApp storefront with vegetarian meal plans](screenshots/live-home.png)
 
-Checkout ignores the total sent by the browser and charges the stored plan price. Payment confirm is once, for the owner of that order. The session cookie is httpOnly, and logout kills it.
-
-![Paneer Tikka plan on the live homepage, Rs 283 per month](screenshots/live-plan.png)
-
-Live API: [https://foodapp-backend-joksepha.onrender.com/health](https://foodapp-backend-joksepha.onrender.com/health)
-
-## Engineering decisions
-
-- **Server-side pricing** — the UI never sends a trusted total; the API recomputes from the plan.
-- **httpOnly cookie + CSRF** — no JWT in `localStorage`; mutating calls send the CSRF header.
-- **Webhook + reconcile (API)** — payment truth lives on the server after signature verify.
-- **RAG fallback** — suggestions stay usable when the model is down (name search).
-- **Lazy routes** — each page loads its own chunk; nav stays mounted.
-
-| | |
-|---|---|
-| **This repo (UI)** | [FoodApp_Frontend](https://github.com/Jayesh049/FoodApp_Frontend) |
-| **Backend (API)** | [FoodApp_Backend](https://github.com/Jayesh049/FoodApp_Backend) |
-| **Architecture (developers)** | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-
----
-
-## How it works (plain English)
-
-1. You open the site and explore **meal plans** (like a restaurant menu of weekly packages).
-2. You **create an account** or log in; the site remembers you safely via the API.
-3. You **book a plan**; payment goes through **Razorpay** (a real payment gateway).
-4. Your **profile** shows bookings; admins can manage plans/sections when signed in as admin.
+## Follow a booking
 
 ```mermaid
-flowchart LR
-  User[User] --> FE[React_Frontend]
-  FE --> API[Express_API]
-  API --> DB[(MongoDB_Atlas)]
-  API --> Pay[Razorpay]
-  API --> Mail[Nodemailer]
+flowchart TD
+    Page["Plan details"] --> Cart["Cart provider"]
+    Cart --> Gate{"Signed in?"}
+    Gate -->|No| Login["Sign in"]
+    Login --> Cart
+    Gate -->|Yes| Booking["Booking page"]
+    Booking --> API["Express API"]
+    API --> RP["Razorpay checkout"]
+    RP --> API
+    API --> Status["Booking status"]
 ```
 
-Recruiters: this README is enough to understand the product.  
-Engineers: see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for routes, auth guards, and folder layout.
+- [App.tsx](src/App.tsx) defines lazy routes, layout wrappers and access guards. Users can browse plans before signing in. An administrator can manage plans, sections and suggestion settings.
+- The [cart provider](src/Components/Cart/CartProvider.tsx) holds the current selection. The API uses its own prices and discounts during booking.
+- The [API client](src/utils/apiClient.ts) sends cookies with requests and adds the CSRF header when a token is available. [Admin navigation](src/Components/Auth/RequireAdmin.tsx) redirects users without the role. The server enforces access.
+- Use the [API payment notes](https://github.com/Jayesh049/FoodApp_Backend/blob/main/docs/PAYMENTS.md) to understand retries. A success screen by itself cannot verify settlement.
 
----
+![Meal plan detail and displayed price](screenshots/live-plan.png)
 
-## What you can do in the app
+## Local setup
 
-- Home, plans catalog, and plan detail pages
-- Signup / login / email verify / forgot & reset password
-- Cart-style booking flow and payment success handling
-- Profile page for the signed-in user
-- Reviews and contact
-- Admin areas (plans, sections, RAG tooling) behind admin checks
+Use Node.js and npm. Start the [API](https://github.com/Jayesh049/FoodApp_Backend) against a disposable local database with synthetic plans. Set its `FRONTEND_URL` to `http://localhost:3001`. From the root of this client repository, run the following commands.
 
----
-
-## Stack
-
-| Layer | Choice |
-|-------|--------|
-| UI | React 18 |
-| Build | Vite (+ TypeScript checks in build) |
-| Routing | React Router v6 |
-| HTTP | Axios (credentials / cookies with API) |
-| Auth UX | `AuthProvider`, `RequireAuth`, `RequireAdmin` |
-| Payments | Razorpay checkout (via backend keys) |
-| E2E | Playwright |
-
----
-
-## Quick start (local)
-
-```powershell
-cd foodAppFrontend
-npm install
+```sh
+npm ci
 npm start
 ```
 
-App typically runs on **http://localhost:3001** (or the Vite default shown in the terminal).  
-Run the [Backend](https://github.com/Jayesh049/FoodApp_Backend) on port **3000** and point the frontend proxy / API base URL at it.
+Visit [the local storefront](http://localhost:3001/). [Vite](vite.config.ts) requires port 3001 to be free. The [API base](src/utils/apiBase.ts) defaults to `http://localhost:3000`. Set `VITE_API_ORIGIN` before starting or building to change the API origin. The local development proxy for uploaded images points to port 3000. Never place private keys in browser configuration.
 
-```powershell
+## Verify a change
+
+```sh
+npm run typecheck
 npm run build
-npm run test:e2e
 ```
 
----
+The build runs TypeScript checks and writes the static site to `build/`. CI runs the build. For browser checks, keep the client and API running locally. In a second terminal, install Chromium and run a focused smoke test.
 
-## Sibling backend
+```sh
+npm run test:e2e:install
+npm run test:e2e -- e2e/smoke.spec.js
+```
 
-API source: **[Jayesh049/FoodApp_Backend](https://github.com/Jayesh049/FoodApp_Backend)**  
-Copy Backend `.env.example`, set `FRONTEND_URL` to this app’s origin, then `npm start` in Backend.
+Read the [test specifications](e2e) before using `npm run test:e2e` for the whole suite. Some flows need seeded data or an account. Use a disposable local environment and payment test mode. The current `npm test` script prints a migration message and exits successfully without running tests.
 
----
+## Contributing
 
-## Portfolio note
+Include the route, reproduction steps and a narrow test for each behavioral change. For UI changes add a keyboard walkthrough and desktop and mobile screenshots using sample data. Check the empty state and the API failure state as well as a successful request.
 
-Built to demonstrate full-stack product thinking: real auth flows, payments, and a clear UI↔API split. Strong for mid/senior portfolio review; elite compensation roles also weigh interviews, security depth, and production experience beyond a single demo.
-
----
-
-## License
-
-[MIT](LICENSE). GitHub sidebar fields: [docs/GITHUB_PRESENTATION.md](docs/GITHUB_PRESENTATION.md).
+[Deployment](docs/DEPLOY.md) · [Accessibility checks](docs/LIGHTHOUSE_AXE.md) · [Threat model](docs/THREAT_MODEL.md) · [MIT license](LICENSE)
