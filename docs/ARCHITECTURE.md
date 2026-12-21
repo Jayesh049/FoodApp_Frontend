@@ -1,6 +1,6 @@
 # FoodApp Frontend — Architecture
 
-Non-technical overview: [README.md](../README.md).  
+Non-technical overview: [README.md](../README.md).
 API: [FoodApp_Backend](https://github.com/Jayesh049/FoodApp_Backend) → see its `docs/ARCHITECTURE.md`.
 
 ## System context
@@ -18,9 +18,9 @@ flowchart LR
 
 | Path | Role |
 |------|------|
-| `src/App.jsx` | Route table + providers |
-| `src/index.jsx` | React bootstrap |
-| `src/Components/Context/AuthProvider.jsx` | Auth state + login/logout helpers |
+| `src/App.tsx` | Route table + providers |
+| `src/main.tsx` | React bootstrap |
+| `src/Components/Context/AuthProvider.tsx` | Auth state + login/logout helpers |
 | `src/Components/Auth/` | `RequireAuth`, `RequireAdmin` route guards |
 | `src/Components/Home Page/` | Landing, nav, contact, booking entry, payments |
 | `src/Components/Login Page/` | Signup, login, OTP, verify, reset |
@@ -29,8 +29,8 @@ flowchart LR
 | `src/Components/Cart/` | Cart provider / sidebar |
 | `src/Components/Admin/` | Admin plans, sections, RAG |
 | `src/utils/` | Plan API helpers, filters, display |
-| `src/setupProxy.js` | Dev proxy toward backend (when used) |
-| `e2e/` / Playwright | End-to-end smoke (if present) |
+| `vite.config.ts` | Dev proxy toward backend (when used) |
+| `e2e/` / Playwright | Browser smoke and accessibility tests |
 
 Do **not** commit a nested `Backend/` copy, `*.rar`, or `*.zip` archives into this repo.
 
@@ -38,12 +38,12 @@ Do **not** commit a nested `Backend/` copy, `*.rar`, or `*.zip` archives into th
 
 ```mermaid
 flowchart TB
-  index[index.jsx] --> App[App.jsx]
+  index[main.tsx] --> App[App.tsx]
   App --> EB[ErrorBoundary]
   EB --> Router[BrowserRouter]
   Router --> Auth[AuthProvider]
   Auth --> Cart[CartProvider]
-  Cart --> Routes[Switch_Routes]
+  Cart --> Routes[Routes]
   Routes --> Guards[RequireAuth_RequireAdmin]
   Guards --> Pages[Page_Components]
 ```
@@ -61,7 +61,7 @@ flowchart TB
 | `/paymentsuccess` | Payment success | Post-Razorpay |
 | Admin routes | Admin* | Wrapped in `RequireAdmin` |
 
-Exact admin paths live in `App.jsx` — keep guards around any privileged UI.
+Exact admin paths live in `App.tsx` — keep guards around any privileged UI.
 
 ## Auth + API calls
 
@@ -93,7 +93,7 @@ npm run test:e2e   # Playwright
 
 ## Env / config
 
-- Do not commit `.env` (ignored). Use local env or proxy config for API base URL.
+- Do not commit `.env` (ignored). Use `VITE_API_ORIGIN` to configure API requests. The development proxy for uploads points to port 3000.
 - Backend CORS must allow this origin via `FRONTEND_URL`.
 
 ## Related backend docs
